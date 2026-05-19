@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>股票分析器 | Stock Market Analyzer</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{--bg:#0c0c1d;--card:rgba(255,255,255,0.04);--border:rgba(255,255,255,0.08);--accent:#f59e0b;--green:#10b981;--red:#ef4444;--text:#e2e8f0;--dim:#64748b}
+body{font-family:'Segoe UI',system-ui,sans-serif;background:var(--bg);color:var(--text);min-height:100vh}
+body::before{content:'';position:fixed;inset:0;background:radial-gradient(ellipse at 50% 0%,rgba(245,158,11,0.06),transparent 60%);z-index:0}
+.app{position:relative;z-index:1;max-width:1200px;margin:0 auto;padding:16px}
+header{display:flex;justify-content:space-between;align-items:center;padding:14px 20px;background:var(--card);border:1px solid var(--border);border-radius:14px;backdrop-filter:blur(12px);margin-bottom:12px}
+header h1{font-size:1.2rem;display:flex;align-items:center;gap:8px}
+.ticker-tape{overflow:hidden;padding:8px 0;background:rgba(245,158,11,0.05);border:1px solid var(--border);border-radius:10px;margin-bottom:12px;white-space:nowrap}
+.ticker-content{display:inline-flex;gap:32px;animation:scroll 30s linear infinite;font-size:.82rem}
+@keyframes scroll{to{transform:translateX(-50%)}}
+.ticker-item{display:flex;align-items:center;gap:6px}
+.ticker-item .sym{font-weight:700;color:var(--accent)}
+.ticker-item .up{color:var(--green)}.ticker-item .dn{color:var(--red)}
+.top-row{display:grid;grid-template-columns:200px 1fr 220px;gap:12px;margin-bottom:12px}
+.stock-list{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:12px;max-height:420px;overflow-y:auto;backdrop-filter:blur(12px)}
+.stock-list h3{font-size:.85rem;margin-bottom:10px;color:var(--dim)}
+.stock-item{padding:8px 10px;border-radius:8px;cursor:pointer;font-size:.82rem;display:flex;justify-content:space-between;align-items:center;transition:.2s;margin-bottom:4px}
+.stock-item:hover,.stock-item.active{background:rgba(245,158,11,0.1)}
+.stock-item .sym{font-weight:700}.stock-item .price{text-align:right}
+.stock-item .change{font-size:.72rem}
+.chart-area{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:16px;backdrop-filter:blur(12px)}
+.chart-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
+.chart-title{font-size:1rem;font-weight:700;display:flex;align-items:center;gap:8px}
+.chart-price{font-size:1.6rem;font-weight:700}
+.chart-change{font-size:.9rem;margin-left:8px}
+.time-btns{display:flex;gap:4px}
+.time-btn{padding:4px 10px;border:1px solid var(--border);background:transparent;color:var(--text);border-radius:6px;cursor:pointer;font-size:.72rem;transition:.2s}
+.time-btn.active,.time-btn:hover{background:var(--accent);border-color:var(--accent);color:#000}
+canvas{width:100%!important;height:300px!important;display:block}
+.info-panel{display:flex;flex-direction:column;gap:10px}
+.info-card{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:14px;backdrop-filter:blur(12px)}
+.info-card h4{font-size:.8rem;color:var(--dim);margin-bottom:8px}
+.info-row{display:flex;justify-content:space-between;font-size:.8rem;padding:3px 0}
+.info-row .label{color:var(--dim)}
+.signal-card{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:14px;backdrop-filter:blur(12px);margin-top:12px}
+.signal-card h3{font-size:.9rem;margin-bottom:10px}
+.signal{display:flex;align-items:center;gap:8px;padding:8px;border-radius:8px;margin-bottom:6px;font-size:.82rem}
+.signal.buy{background:rgba(16,185,129,0.1);border:1px solid rgba(16,185,129,0.2)}
+.signal.sell{background:rgba(239,68,68,0.1);border:1px solid rgba(239,68,68,0.2)}
+.signal.hold{background:rgba(245,158,11,0.1);border:1px solid rgba(245,158,11,0.2)}
+.signal .badge{padding:2px 8px;border-radius:4px;font-size:.7rem;font-weight:700}
+.signal .badge.buy{background:var(--green);color:#000}.signal .badge.sell{background:var(--red);color:#fff}.signal .badge.hold{background:var(--accent);color:#000}
+.bottom-row{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px}
+</style>
+</head>
+<body>
+<div class="app">
+  <header><h1>📈 股票分析器 | Stock Analyzer</h1><div style="font-size:.85rem;color:var(--dim)" id="marketTime">市场已开盘</div></header>
+  <div class="ticker-tape"><div class="ticker-content" id="ticker"></div></div>
+  <div class="top-row">
+    <div class="stock-list"><h3>📋 自选股 Watchlist</h3><div id="stockList"></div></div>
+    <div class="chart-area">
+      <div class="chart-header">
+        <div><div class="chart-title" id="chartTitle">AAPL</div><span class="chart-price" id="chartPrice">$0.00</span><span class="chart-change" id="chartChange"></span></div>
+        <div class="time-btns">
+          <button class="time-btn" onclick="setPeriod('1D')">1D</button>
+          <button class="time-btn active" onclick="setPeriod('1W')">1W</button>
+          <button class="time-btn" onclick="setPeriod('1M')">1M</button>
+          <button class="time-btn" onclick="setPeriod('3M')">3M</button>
+        </div>
+      </div>
+      <canvas id="chart"></canvas>
+    </div>
+    <div class="info-panel">
+      <div class="info-card"><h4>📊 市场数据 Market Data</h4>
+        <div class="info-row"><span class="label">开盘 Open</span><span id="infoOpen">-</span></div>
+        <div class="info-row"><span class="label">最高 High</span><span id="infoHigh">-</span></div>
+        <div class="info-row"><span class="label">最低 Low</span><span id="infoLow">-</span></div>
+        <div class="info-row"><span class="label">成交量 Volume</span><span id="infoVol">-</span></div>
+        <div class="info-row"><span class="label">市值 Mkt Cap</span><span id="infoMcap">-</span></div>
+        <div class="info-row"><span class="label">P/E 比率</span><span id="infoPE">-</span></div>
+      </div>
+      <div class="info-card"><h4>🎯 技术指标 Indicators</h4>
+        <div class="info-row"><span class="label">RSI(14)</span><span id="infoRSI">-</span></div>
+        <div class="info-row"><span class="label">MACD</span><span id="infoMACD">-</span></div>
+        <div class="info-row"><span class="label">MA(20)</span><span id="infoMA">-</span></div>
+      </div>
+    </div>
+  </div>
+  <div class="signal-card"><h3>🔔 交易信号 | Trading Signals</h3><div id="signals"></div></div>
+</div>
+<script>
+const stocks=[
+  {sym:'AAPL',name:'Apple',price:189.45,change:2.34,vol:'52.3M',mcap:'2.95T',pe:29.8},
+  {sym:'GOOGL',name:'Alphabet',price:141.80,change:-1.12,vol:'28.1M',mcap:'1.78T',pe:25.2},
+  {sym:'MSFT',name:'Microsoft',price:378.91,change:4.56,vol:'22.7M',mcap:'2.81T',pe:34.5},
+  {sym:'TSLA',name:'Tesla',price:248.42,change:-5.67,vol:'98.2M',mcap:'789B',pe:62.1},
+  {sym:'AMZN',name:'Amazon',price:178.25,change:1.89,vol:'45.6M',mcap:'1.85T',pe:58.3},
+  {sym:'NVDA',name:'NVIDIA',price:495.22,change:12.34,vol:'55.8M',mcap:'1.22T',pe:45.2},
+  {sym:'META',name:'Meta',price:326.49,change:3.21,vol:'18.9M',mcap:'838B',pe:28.7},
+  {sym:'AMD',name:'AMD',price:122.76,change:-2.45,vol:'62.1M',mcap:'198B',pe:38.9}
+];
+let selected=0,period='1W';
+function renderStockList(){
+  document.getElementById('stockList').innerHTML=stocks.map((s,i)=>{
+    const up=s.change>=0;
+    return `<div class="stock-item ${i===selected?'active':''}" onclick="selectStock(${i})">
+      <div><div class="sym">${s.sym}</div><div style="font-size:.7rem;color:var(--dim)">${s.name}</div></div>
+      <div class="price"><div>$${s.price.toFixed(2)}</div><div class="change" style="color:${up?'var(--green)':'var(--red)'}">${up?'+':''}${s.change.toFixed(2)}%</div></div>
+    </div>`;
+  }).join('');
+}
+function renderTicker(){
+  const items=stocks.map(s=>{const up=s.change>=0;return`<div class="ticker-item"><span class="sym">${s.sym}</span><span>$${s.price.toFixed(2)}</span><span class="${up?'up':'dn'}">${up?'▲':'▼'}${Math.abs(s.change).toFixed(2)}%</span></div>`});
+  document.getElementById('ticker').innerHTML=items.join('')+items.join('');
+}
+function selectStock(i){selected=i;renderStockList();drawChart();updateInfo()}
+function setPeriod(p){period=p;document.querySelectorAll('.time-btn').forEach(b=>b.classList.toggle('active',b.textContent===p));drawChart()}
+function generateCandleData(){
+  const s=stocks[selected];const count=period==='1D'?48:period==='1W'?35:period==='1M'?30:90;
+  const data=[];let price=s.price*(0.9+Math.random()*0.2);
+  for(let i=0;i<count;i++){
+    const open=price;const change=(Math.random()-0.48)*price*0.03;
+    const close=open+change;const high=Math.max(open,close)+Math.random()*price*0.01;
+    const low=Math.min(open,close)-Math.random()*price*0.01;
+    const vol=Math.random()*100+20;
+    data.push({open,close,high,low,vol});price=close;
+  }
+  return data;
+}
+function drawChart(){
+  const c=document.getElementById('chart'),ctx=c.getContext('2d');
+  c.width=c.offsetWidth*2;c.height=600;ctx.scale(2,2);
+  const W=c.offsetWidth,H=300,pad={l:50,r:15,t:10,b:25};
+  ctx.clearRect(0,0,W,H);
+  const data=generateCandleData();
+  const allHigh=Math.max(...data.map(d=>d.high)),allLow=Math.min(...data.map(d=>d.low));
+  const priceRange=allHigh-allLow;const maxVol=Math.max(...data.map(d=>d.vol));
+  const cw=Math.max(2,(W-pad.l-pad.r)/data.length-2);
+  ctx.strokeStyle='rgba(255,255,255,0.05)';ctx.lineWidth=1;
+  for(let i=0;i<=5;i++){const y=pad.t+(H-pad.t-pad.b)/5*i;ctx.beginPath();ctx.moveTo(pad.l,y);ctx.lineTo(W-pad.r,y);ctx.stroke();
+    const price=allHigh-priceRange/5*i;ctx.fillStyle='rgba(255,255,255,0.3)';ctx.font='10px sans-serif';ctx.textAlign='right';ctx.fillText('$'+price.toFixed(2),pad.l-5,y+4);
+  }
+  data.forEach((d,i)=>{
+    const x=pad.l+i*(W-pad.l-pad.r)/data.length+cw/2;
+    const oY=pad.t+(1-(d.open-allLow)/priceRange)*(H-pad.t-pad.b);
+    const cY=pad.t+(1-(d.close-allLow)/priceRange)*(H-pad.t-pad.b);
+    const hY=pad.t+(1-(d.high-allLow)/priceRange)*(H-pad.t-pad.b);
+    const lY=pad.t+(1-(d.low-allLow)/priceRange)*(H-pad.t-pad.b);
+    const bullish=d.close>=d.open;
+    const color=bullish?'#10b981':'#ef4444';
+    ctx.strokeStyle=color;ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(x,hY);ctx.lineTo(x,lY);ctx.stroke();
+    ctx.fillStyle=color;const top=Math.min(oY,cY);const h=Math.max(1,Math.abs(oY-cY));
+    ctx.fillRect(x-cw/2,top,cw,h);
+    const vH=(d.vol/maxVol)*(H*0.15);ctx.fillStyle=bullish?'rgba(16,185,129,0.3)':'rgba(239,68,68,0.3)';
+    ctx.fillRect(x-cw/2,H-pad.b-vH,cw,vH);
+  });
+  ctx.beginPath();ctx.strokeStyle='rgba(245,158,11,0.5)';ctx.lineWidth=1.5;
+  data.forEach((d,i)=>{const x=pad.l+i*(W-pad.l-pad.r)/data.length+cw/2;const y=pad.t+(1-(d.close-allLow)/priceRange)*(H-pad.t-pad.b);i===0?ctx.moveTo(x,y):ctx.lineTo(x,y)});ctx.stroke();
+  const last=data[data.length-1];const lastY=pad.t+(1-(last.close-allLow)/priceRange)*(H-pad.t-pad.b);
+  ctx.beginPath();ctx.arc(pad.l+(data.length-1)*(W-pad.l-pad.r)/data.length+cw/2,lastY,4,0,Math.PI*2);ctx.fillStyle='#f59e0b';ctx.fill();
+}
+function updateInfo(){
+  const s=stocks[selected];const up=s.change>=0;
+  document.getElementById('chartTitle').innerHTML=s.sym+' <span style="font-size:.7rem;color:var(--dim)">'+s.name+'</span>';
+  document.getElementById('chartPrice').textContent='$'+s.price.toFixed(2);
+  const chg=document.getElementById('chartChange');chg.textContent=(up?'+':'')+s.change.toFixed(2)+'%';chg.style.color=up?'var(--green)':'var(--red)';
+  const base=s.price/(1+s.change/100);
+  document.getElementById('infoOpen').textContent='$'+(base+Math.random()*2-1).toFixed(2);
+  document.getElementById('infoHigh').textContent='$'+(s.price+Math.random()*3).toFixed(2);
+  document.getElementById('infoLow').textContent='$'+(s.price-Math.random()*3-1).toFixed(2);
+  document.getElementById('infoVol').textContent=s.vol;
+  document.getElementById('infoMcap').textContent=s.mcap;
+  document.getElementById('infoPE').textContent=s.pe;
+  document.getElementById('infoRSI').textContent=(40+Math.random()*30).toFixed(1);
+  document.getElementById('infoMACD').textContent=(Math.random()>0.5?'+':'')+(Math.random()*2-1).toFixed(3);
+  document.getElementById('infoMA').textContent='$'+(s.price*(0.98+Math.random()*0.04)).toFixed(2);
+  renderSignals(s);
+}
+function renderSignals(s){
+  const signals=[
+    {type:'buy',text:`${s.sym} MACD金叉，建议买入 | MACD golden cross, buy signal`,time:'2分钟前'},
+    {type:s.change>0?'hold':'sell',text:`${s.sym} RSI ${s.change>0?'进入超买区':'进入超卖区'} | RSI ${s.change>0?'overbought':'oversold'}`,time:'15分钟前'},
+    {type:'buy',text:`${s.sym} 突破20日均线 | Price above MA20`,time:'1小时前'}
+  ];
+  document.getElementById('signals').innerHTML=signals.map(sg=>
+    `<div class="signal ${sg.type}"><span class="badge ${sg.type}">${sg.type.toUpperCase()}</span><span>${sg.text}</span><span style="margin-left:auto;font-size:.7rem;color:var(--dim)">${sg.time}</span></div>`
+  ).join('');
+}
+renderStockList();renderTicker();selectStock(0);
+</script>
+</body>
+</html>
